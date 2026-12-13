@@ -7,32 +7,15 @@ on:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ macos-latest, ubuntu-latest ]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install deps (macOS)
-        if: runner.os == 'macOS'
+      - name: Install deps
         run: |
           brew update --quiet || true
           brew install ldid dpkg xz || true
           which ldid dpkg-deb || true
-
-      - name: Install deps (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld make git fakeroot dpkg xz-utils libplist-dev libssl-dev pkg-config build-essential
-          if ! command -v ldid >/dev/null 2>&1; then
-            git clone --depth 1 https://github.com/ProcursusTeam/ldid.git /tmp/ldid
-            make -C /tmp/ldid -j"$(nproc)" CXXFLAGS="-O2 -std=c++17"
-            sudo cp /tmp/ldid/ldid /usr/local/bin/ldid
-          fi
-          which ldid clang dpkg-deb || true
 
       - name: Setup Theos
         run: |
@@ -64,7 +47,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: vipunlock-${{ matrix.os }}
+          name: vipunlock
           if-no-files-found: warn
           path: |
             out/*.dylib
