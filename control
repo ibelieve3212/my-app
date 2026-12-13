@@ -1,0 +1,9 @@
+Package: com.dj.vipunlock
+Name: vipunlock
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: 时尚社 VIP 解锁（getAdMark 恒真）
+Maintainer: dj
+Author: dj
+Section: Tweaks
+Depends: mobilesubstrate | ellekit
