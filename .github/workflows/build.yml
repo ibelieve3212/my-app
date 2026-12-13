@@ -7,21 +7,30 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld make git fakeroot dpkg xz-utils libplist3 libssl-dev pkg-config build-essential
+          if ! command -v ldid >/dev/null 2>&1; then sudo apt-get install -y ldid || true; fi
+          if ! command -v ldid >/dev/null 2>&1; then
+            git clone --depth 1 https://github.com/ProcursusTeam/ldid.git /tmp/ldid
+            make -C /tmp/ldid -j"$(nproc)" CXXFLAGS="-O2 -std=c++17" || make -C /tmp/ldid -j"$(nproc)"
+            sudo cp /tmp/ldid/ldid /usr/local/bin/ldid
+          fi
+          which ldid clang ld64.lld dpkg-deb
+
       - name: Setup Theos
         run: |
-          export THEOS=$HOME/theos
+          export THEOS="$HOME/theos"
           git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
           echo "$THEOS/bin" >> "$GITHUB_PATH"
 
-      - name: Install build deps
-        run: brew install ldid dpkg xz
-
-      - name: Fetch iOS SDK
+      - name: Fetch iOS SDKs
         run: |
           git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
           ls "$THEOS/sdks"
@@ -29,14 +38,14 @@ jobs:
       - name: Build
         run: |
           make clean || true
-          make
+          make -j"$(nproc)"
           make package FINALPACKAGE=1 || true
 
       - name: Collect artifacts
         run: |
           mkdir -p out
-          find .theos -name '*.dylib' -exec cp {} out/ \; || true
-          ls -l out || true
+          find . -name '*.dylib' -not -path './.git/*' -exec cp {} out/ \; || true
+          ls -lR out || true
           ls -l packages || true
 
       - uses: actions/upload-artifact@v4
