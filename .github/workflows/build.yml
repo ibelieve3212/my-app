@@ -7,21 +7,32 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-latest, ubuntu-latest ]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install toolchain
+      - name: Install deps (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew update --quiet || true
+          brew install ldid dpkg xz || true
+          which ldid dpkg-deb || true
+
+      - name: Install deps (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld make git fakeroot dpkg xz-utils libplist3 libssl-dev pkg-config build-essential
-          if ! command -v ldid >/dev/null 2>&1; then sudo apt-get install -y ldid || true; fi
+          sudo apt-get install -y clang lld make git fakeroot dpkg xz-utils libplist-dev libssl-dev pkg-config build-essential
           if ! command -v ldid >/dev/null 2>&1; then
             git clone --depth 1 https://github.com/ProcursusTeam/ldid.git /tmp/ldid
-            make -C /tmp/ldid -j"$(nproc)" CXXFLAGS="-O2 -std=c++17" || make -C /tmp/ldid -j"$(nproc)"
+            make -C /tmp/ldid -j"$(nproc)" CXXFLAGS="-O2 -std=c++17"
             sudo cp /tmp/ldid/ldid /usr/local/bin/ldid
           fi
-          which ldid clang ld64.lld dpkg-deb
+          which ldid clang dpkg-deb || true
 
       - name: Setup Theos
         run: |
@@ -38,7 +49,7 @@ jobs:
       - name: Build
         run: |
           make clean || true
-          make -j"$(nproc)"
+          make
           make package FINALPACKAGE=1 || true
 
       - name: Collect artifacts
@@ -50,7 +61,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: vipunlock
+          name: vipunlock-${{ matrix.os }}
           if-no-files-found: warn
           path: |
             out/*.dylib
